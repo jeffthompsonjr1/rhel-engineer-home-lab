@@ -100,12 +100,134 @@ def collect_system_info():
         address=line.split()
         print(f"{address[0]} {address[1]}: \t{address[3]}")
     print("")
+def security_advisory_assessment():
+    security_results=subprocess.run(
+        ['dnf','-q','updateinfo','summary'],
+        capture_output=True,
+        text=True,
+    )
 
+    if security_results.returncode==0:
+        print("Security Advisory Summary")
+        print(security_results.stdout)
+    else:
+     print(f"Error: {security_results.returncode}")
+     print(security_results.stderr)
+
+    advisory_list=subprocess.run(
+     ['dnf','-q','updateinfo','list', '--security'],
+     capture_output=True,
+     text=True,
+     )
+    if advisory_list.returncode == 0:
+      print("Security Advisory List")
+      advisories=advisory_list.stdout.splitlines()
+      security_advisories={}
+      for advisory in advisories:
+          advisory=advisory.split()
+          if len(advisory) == 3 and advisory[0].startswith('RHSA-'):
+           package = advisory[2].rsplit('-', 2)
+           package_name=package[0]
+           split_architecture = package[2].rsplit('.',1)
+           architecture = split_architecture[-1]
+           package_id = f"{package_name}.{architecture}"
+           if package_id not in security_advisories:
+              security_advisories[package_id]=[]
+
+           security_advisories[package_id].append({
+              'id':advisory[0],
+              'severity':advisory[1]
+               })
+          # for info in security_advisories[package_id]:
+      print(f"Total Package Identifiers: {len(security_advisories)}")
+      print(list(security_advisories.keys())[:10])
+               #  print(f"{info['id']}-{info['severity']}")
+
+               
+    else:
+       print(f"Error: {advisory_list.returncode}")
+       print(advisory_list.stderr)
+def security_advisory_assessment():
+
+    print(line_break)
+    print("SECURITY ADVISORY ASSESSMENT")
+    print(line_break)
+
+    security_results = subprocess.run(
+        ['dnf', '-q', 'updateinfo', 'summary'],
+        capture_output=True,
+        text=True
+    )
+
+    if security_results.returncode == 0:
+        print("Security Advisory Summary")
+        print(security_results.stdout)
+    else:
+        print(f"Summary Error: {security_results.returncode}")
+        print(security_results.stderr)
+
+    advisory_list = subprocess.run(
+        ['dnf', '-q', 'updateinfo', 'list', '--security'],
+        capture_output=True,
+        text=True
+    )
+
+    security_advisories = {}
+
+    if advisory_list.returncode == 0:
+
+        advisories = advisory_list.stdout.splitlines()
+
+        for advisory in advisories:
+
+            advisory = advisory.split()
+
+            if len(advisory) == 3 and advisory[0].startswith('RHSA-'):
+
+                package = advisory[2].rsplit('-', 2)
+
+                if len(package) != 3:
+                    continue
+
+                package_name = package[0]
+
+                split_architecture = package[2].rsplit('.', 1)
+
+                if len(split_architecture) != 2:
+                    continue
+
+                architecture = split_architecture[-1]
+
+                package_id = f"{package_name}.{architecture}"
+
+                if package_id not in security_advisories:
+                    security_advisories[package_id] = []
+
+                security_advisories[package_id].append({
+                    'id': advisory[0],
+                    'severity': advisory[1]
+                })
+
+        print(f"Packages with Security Advisories: {len(security_advisories)}")
+        print(line_break)
+
+        return security_advisories
+
+    else:
+        print(f"Advisory Collection Error: {advisory_list.returncode}")
+        print(advisory_list.stderr)
+
+        return None
     
 def review_patch_readiness():
     print("Reviewing Patch Readiness...")
     print(line_break)
+    
+
+    security_advisories = security_advisory_assessment()
+
     print("Reviewing current installed packages...")
+    
     result = subprocess.run(
     ['dnf', '-q', 'list','installed'],
     capture_output=True,
@@ -153,8 +275,21 @@ def review_patch_readiness():
                 else:
                     Installed = "No matching installed package found"
                 print(f"Installed Version: {Installed}")
-                print(f"Available Upated Version: {update[1]}")
+                print(f"Available Updated Version: {update[1]}")
                 print(f"Repository: {update[2]}")
+
+                if security_advisories is None:
+                    print("Security Advisories: Collection Failed")
+
+                elif update[0] in security_advisories:
+
+                    print("Security Advisories:")
+
+                    for info in security_advisories[update[0]]:
+                        print(f"\t{info['id']} - {info['severity']}")
+
+                else:
+                    print("Security Advisories: None Identified")
             
     
 
